@@ -8,14 +8,19 @@ Nesma Infrastructure & Technology · Production server runbook · No passwords i
 
 | Item | Value |
 |------|-------|
-| Admin panel | `https://nit-admin.zakhf.com/` |
-| Website API | `https://nit-admin.zakhf.com/api/` |
+| Admin panel | `https://admin.nesmainfrastructure.com/` (old `https://nit-admin.zakhf.com/` also served) |
+| Website API | `https://admin.nesmainfrastructure.com/api/` (old `https://nit-admin.zakhf.com/api/` also served) |
 | Frontend (Next.js) | `https://nit-hazel.vercel.app` |
 | Server | Hostinger VPS KVM 2, `2.24.157.248`, Ubuntu 24.04 LTS (2 CPU, 8 GB RAM, 96 GB disk) - dedicated to NIT |
 | Stack | Django 4.2 · Python 3.12 · PostgreSQL 16 · Redis · Gunicorn · Nginx · Let's Encrypt |
 | Linux user | `nesma` (SSH key only, no password) |
 | Repository | `https://github.com/jaseemrahman/NESMA-BACKEND` (branch `main`) |
 | Deploys | Automatic on every push to `main` (GitHub Actions), after tests pass |
+
+Both domains are served by this server: one Nginx site each (`/etc/nginx/sites-available/nesma` = nit-admin.zakhf.com,
+`/etc/nginx/sites-available/nesma-admin.nesmainfrastructure.com`). `MEDIA_DOMAIN` stays `https://nit-admin.zakhf.com` until the
+frontend's Next.js `images.remotePatterns` allows `admin.nesmainfrastructure.com`; then change it in `.env` and restart.
+Unknown hostnames (wildcard DNS) are refused by the default Nginx site.
 
 Built with `deploy/server-setup.sh` (re-runnable). Migrated from the previous server `88.222.214.123` on 2026-11-26 - see `deploy/MIGRATION.md`.
 Security: ufw (only 22/80/443 open), fail2ban, key-only SSH, automatic security updates.
@@ -162,7 +167,7 @@ Workflow: `.github/workflows/ci-cd.yml`
 | `SSH_KEY` | private key `~/.ssh/nesma_deploy_prod` |
 | `SSH_HOST_KEY` | `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHC6SNChOhMfFurKm0+PgKxJuH7pZOMbeHYc3qVmT3dJ` (`cat /etc/ssh/ssh_host_ed25519_key.pub`) |
 
-Repository variable `PRODUCTION_URL` = `https://nit-admin.zakhf.com` (link shown on the deploy job).
+Repository variable `PRODUCTION_URL` = `https://admin.nesmainfrastructure.com` (link shown on the deploy job).
 
 Manual deploy (same as CI): `sudo -u nesma bash /var/www/nesma/app/deploy/deploy.sh`
 
