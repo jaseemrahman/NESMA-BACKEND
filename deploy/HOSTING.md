@@ -2,6 +2,8 @@
 
 Nesma Infrastructure & Technology · Production server runbook · No passwords in this document
 
+> New server from scratch: `deploy/server-setup.sh`. Moving servers: `deploy/MIGRATION.md`.
+
 ## 1. Overview
 
 | Item | Value |
@@ -29,7 +31,7 @@ folder, database, Redis database, service and Nginx site. Nothing of the other p
 Where the secrets are:
 
 - Django `SECRET_KEY`, database password, SMTP password: only in `/var/www/nesma/app/.env` (mode 600, owner `nesma`).
-- GitHub: repository secrets `HOST`, `USERNAME`, `SSH_KEY`.
+- GitHub: repository secrets `HOST`, `USERNAME`, `SSH_KEY`, `SSH_HOST_KEY` (variable `PRODUCTION_URL`).
 - Never commit `.env`; it is in `.gitignore`.
 
 The `nesma` user's SSH key is restricted with a forced command: it can only run the deploy script
@@ -46,7 +48,7 @@ The `nesma` user's SSH key is restricted with a forced command: it can only run 
 │   ├── website/                     public REST API app
 │   ├── templates/                   admin + email templates
 │   ├── static/                      static source files (collected into ../static)
-│   ├── deploy/                      deploy.sh, nesma.service, nginx + sudoers templates, this guide
+│   ├── deploy/                      server-setup.sh, migrate-data.sh, deploy.sh, service/nginx/sudoers/backup templates, guides
 │   └── manage.py
 ├── venv/                            Python virtual environment
 ├── static/                          collectstatic output - served by Nginx (cached 1 year)
@@ -150,7 +152,7 @@ Workflow: `.github/workflows/ci-cd.yml`
 2. Push to `main` with green tests: GitHub validates the deploy key, connects to the server as `nesma`
    (server host key pinned) and runs `deploy/deploy.sh`.
 3. `deploy.sh`: pull `main` → `pip install` → `check --deploy` → `migrate` → `collectstatic` → restart →
-   health check on `/api/career-options/`. If the service is not healthy, the previous commit is restored
+   health check on `/api/career-options/` (straight against the Gunicorn socket, so it does not depend on DNS). If the service is not healthy, the previous commit is restored
    automatically (database migrations are not reversed - keep migrations backward compatible).
 
 | GitHub secret | Value |
@@ -158,6 +160,9 @@ Workflow: `.github/workflows/ci-cd.yml`
 | `HOST` | `88.222.214.123` |
 | `USERNAME` | `nesma` |
 | `SSH_KEY` | private key `~/.ssh/nesma_deploy` |
+| `SSH_HOST_KEY` | server host key: `cat /etc/ssh/ssh_host_ed25519_key.pub` (pinned, no trust-on-first-use) |
+
+Repository variable `PRODUCTION_URL` = `https://nit-admin.zakhf.com` (link shown on the deploy job).
 
 Manual deploy (same as CI): `sudo -u nesma bash /var/www/nesma/app/deploy/deploy.sh`
 
@@ -170,7 +175,7 @@ systemctl restart nesma
 
 ## 10. Backups
 
-`/etc/cron.daily/nesma-backup` runs every night and keeps 14 days in `/var/backups/nesma/`:
+`/etc/cron.daily/nesma-backup` (source: `deploy/nesma-backup`) runs every night and keeps 14 days in `/var/backups/nesma/`:
 `nesma_db_YYYY-MM-DD.sql.gz` (database) and `nesma_media_YYYY-MM-DD.tar.gz` (uploads).
 Run now: `/etc/cron.daily/nesma-backup`. Copy important backups off the server regularly.
 
@@ -188,8 +193,8 @@ Run now: `/etc/cron.daily/nesma-backup`. Copy important backups off the server r
 
 ## 12. Notes
 
-- The repository's `deploy/nginx-nit-admin.zakhf.com.conf` is the pre-SSL template; the live file additionally
-  contains the HTTPS block added by certbot.
+- The repository's `deploy/nginx-nesma.conf` is the pre-SSL template (`__DOMAIN__` is filled in by `server-setup.sh`);
+  the live file additionally contains the HTTPS block added by certbot.
 - Other projects on this server were not modified. Observed during setup: the certificate for
   `bluedot.zuarak.com` had expired (30 Sep 2026) - unrelated to NIT.
 - Rotate any passwords that were shared in chat or documents.

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# /etc/cron.daily/nesma-backup - installed by deploy/server-setup.sh
+# Daily database + media backup, kept KEEP_DAYS days in /var/backups/nesma.
+# Run now: /etc/cron.daily/nesma-backup
+set -euo pipefail
+
+DIR=/var/backups/nesma
+KEEP_DAYS=14
+DAY=$(date +%F)
+umask 077
+install -d -m 700 "$DIR"
+
+# write to a temp name first, so a failed run never leaves a truncated "good-looking" file
+runuser -u postgres -- pg_dump --no-owner --no-acl nesma_db | gzip -6 > "$DIR/.nesma_db_$DAY.sql.gz.part"
+mv "$DIR/.nesma_db_$DAY.sql.gz.part" "$DIR/nesma_db_$DAY.sql.gz"
+
+tar -C /var/www/nesma -czf "$DIR/.nesma_media_$DAY.tar.gz.part" media
+mv "$DIR/.nesma_media_$DAY.tar.gz.part" "$DIR/nesma_media_$DAY.tar.gz"
+
+find "$DIR" -maxdepth 1 -type f -name 'nesma_*' -mtime +"$((KEEP_DAYS - 1))" -delete
+find "$DIR" -maxdepth 1 -type f -name '.nesma_*.part' -delete

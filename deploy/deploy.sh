@@ -17,9 +17,20 @@ trap 'rm -f "$0"' EXIT
 APP=/var/www/nesma/app
 VENV=/var/www/nesma/venv
 BRANCH=${BRANCH:-main}
-HEALTH_URL=${HEALTH_URL:-https://nit-admin.zakhf.com/api/career-options/}
+SOCKET=/run/nesma/gunicorn.sock
+HEALTH_PATH=${HEALTH_PATH:-/api/career-options/}
 
 cd "$APP"
+# domain comes from SITE_URL in .env - same script works on any server
+DOMAIN=${DOMAIN:-$(sed -n 's#^SITE_URL=https\{0,1\}://\([^/]*\).*#\1#p' .env | tail -1)}
+DOMAIN=${DOMAIN:-localhost}
+
+# health check straight against gunicorn (no DNS / Nginx / SSL involved), as the proxy would send it
+healthy() {
+    curl -fsS --max-time 10 -o /dev/null --unix-socket "$SOCKET" \
+        -H "Host: $DOMAIN" -H "X-Forwarded-Proto: https" "http://localhost$HEALTH_PATH"
+}
+
 PREVIOUS=$(git rev-parse HEAD)
 echo "==> Current commit: $PREVIOUS"
 
@@ -48,7 +59,7 @@ sleep 3
 if ! sudo /usr/bin/systemctl is-active nesma >/dev/null; then rollback; fi
 
 for attempt in 1 2 3 4 5; do
-    if curl -fsS --max-time 10 -o /dev/null "$HEALTH_URL"; then
+    if healthy; then
         echo "==> Deployed $NEW - health check OK"
         exit 0
     fi
