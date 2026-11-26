@@ -11,22 +11,22 @@ Nesma Infrastructure & Technology · Production server runbook · No passwords i
 | Admin panel | `https://nit-admin.zakhf.com/` |
 | Website API | `https://nit-admin.zakhf.com/api/` |
 | Frontend (Next.js) | `https://nit-hazel.vercel.app` |
-| Server | Hostinger VPS, `88.222.214.123`, Ubuntu 24.04 LTS (2 CPU, 8 GB RAM) |
+| Server | Hostinger VPS KVM 2, `2.24.157.248`, Ubuntu 24.04 LTS (2 CPU, 8 GB RAM, 96 GB disk) - dedicated to NIT |
 | Stack | Django 4.2 · Python 3.12 · PostgreSQL 16 · Redis · Gunicorn · Nginx · Let's Encrypt |
 | Linux user | `nesma` (SSH key only, no password) |
 | Repository | `https://github.com/jaseemrahman/NESMA-BACKEND` (branch `main`) |
 | Deploys | Automatic on every push to `main` (GitHub Actions), after tests pass |
 
-The server also hosts other projects (BlueDot, NKE, Zuarak, Eclat, Dojo). NIT is fully isolated: own Linux user,
-folder, database, Redis database, service and Nginx site. Nothing of the other projects was changed.
+Built with `deploy/server-setup.sh` (re-runnable). Migrated from the previous server `88.222.214.123` on 2026-11-26 - see `deploy/MIGRATION.md`.
+Security: ufw (only 22/80/443 open), fail2ban, key-only SSH, automatic security updates.
 
 ## 2. Server access
 
 | Purpose | Command / location |
 |---------|--------------------|
-| Administration (root) | `ssh root@88.222.214.123` (SSH key) |
+| Administration (root) | `ssh root@2.24.157.248` (SSH key only - passwords are disabled; Hostinger browser terminal as fallback) |
 | Run a command as the app user | `sudo -u nesma <command>` (from root) |
-| CI deploy key | `~/.ssh/nesma_deploy` on the maintainer's Mac (GitHub secret `SSH_KEY`) |
+| CI deploy key | `~/.ssh/nesma_deploy_prod` on the maintainer's Mac (GitHub secret `SSH_KEY`) |
 
 Where the secrets are:
 
@@ -69,7 +69,7 @@ Other files created for NIT (and nothing else):
 | `/var/backups/nesma/` | backups (14 days) |
 | `/home/nesma/.ssh/authorized_keys` | restricted CI deploy key |
 | PostgreSQL `nesma_db` / role `nesma_user` | database |
-| Redis database `7`, key prefix `nesma:` | cache (db 2 belongs to another project) |
+| Redis database `7`, key prefix `nesma:` | cache |
 
 ## 4. Application service (Gunicorn)
 
@@ -157,10 +157,10 @@ Workflow: `.github/workflows/ci-cd.yml`
 
 | GitHub secret | Value |
 |---------------|-------|
-| `HOST` | `88.222.214.123` |
+| `HOST` | `2.24.157.248` |
 | `USERNAME` | `nesma` |
-| `SSH_KEY` | private key `~/.ssh/nesma_deploy` |
-| `SSH_HOST_KEY` | server host key: `cat /etc/ssh/ssh_host_ed25519_key.pub` (pinned, no trust-on-first-use) |
+| `SSH_KEY` | private key `~/.ssh/nesma_deploy_prod` |
+| `SSH_HOST_KEY` | `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHC6SNChOhMfFurKm0+PgKxJuH7pZOMbeHYc3qVmT3dJ` (`cat /etc/ssh/ssh_host_ed25519_key.pub`) |
 
 Repository variable `PRODUCTION_URL` = `https://nit-admin.zakhf.com` (link shown on the deploy job).
 
@@ -195,6 +195,4 @@ Run now: `/etc/cron.daily/nesma-backup`. Copy important backups off the server r
 
 - The repository's `deploy/nginx-nesma.conf` is the pre-SSL template (`__DOMAIN__` is filled in by `server-setup.sh`);
   the live file additionally contains the HTTPS block added by certbot.
-- Other projects on this server were not modified. Observed during setup: the certificate for
-  `bluedot.zuarak.com` had expired (30 Sep 2026) - unrelated to NIT.
 - Rotate any passwords that were shared in chat or documents.
